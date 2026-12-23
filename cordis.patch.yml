@@ -1,0 +1,3 @@
+- insert:
+    - id: agent-purge
+      name: dsh-go-agent-purge

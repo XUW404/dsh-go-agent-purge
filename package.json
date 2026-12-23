@@ -1,0 +1,117 @@
+{
+  "name": "dsh-go-agent-purge",
+  "version": "0.3.5",
+  "description": "dsh-go (DSH phone app) port of agent-purge: one persona, injected into DSH's system prompt and switchable from the phone, with online persona fetching.",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "lib",
+    "templates",
+    "cordis.patch.yml",
+    "install.sh",
+    "README.md",
+    "LICENSE",
+    "NOTICE.md"
+  ],
+  "keywords": [
+    "dsh-plugin",
+    "dsh-bundle",
+    "system-prompt",
+    "persona",
+    "agent-purge"
+  ],
+  "engines": {
+    "node": ">=22.19",
+    "dsh": ">=0.2.1-rc.2 <0.4.0-0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "zh": "人设",
+      "en": "Persona"
+    },
+    "icon": "robot",
+    "contributes": {
+      "composer.actions": [
+        {
+          "id": "toggle-persona",
+          "label": {
+            "zh": "人设开关",
+            "en": "Toggle"
+          },
+          "icon": "power"
+        }
+      ],
+      "panels": [
+        {
+          "id": "personas",
+          "title": {
+            "zh": "人设",
+            "en": "Personas"
+          },
+          "icon": "robot",
+          "placement": [
+            "session.tab",
+            "chat.panel",
+            "features"
+          ],
+          "presentation": "sheet"
+        },
+        {
+          "id": "pull",
+          "title": {
+            "zh": "拉取人设",
+            "en": "Pull personas"
+          },
+          "icon": "download",
+          "placement": [
+            "session.tab",
+            "chat.panel",
+            "features"
+          ],
+          "presentation": "page"
+        }
+      ],
+      "overview.cards": [
+        {
+          "id": "overview",
+          "title": {
+            "zh": "人设状态",
+            "en": "Persona"
+          },
+          "icon": "robot"
+        }
+      ],
+      "drawer.sessionBadge": [
+        {
+          "id": "badge"
+        }
+      ],
+      "session.actions": [
+        {
+          "id": "open-persona",
+          "label": {
+            "zh": "换人设",
+            "en": "Switch"
+          },
+          "icon": "robot",
+          "effect": {
+            "type": "open",
+            "page": "panel:personas"
+          }
+        }
+      ]
+    }
+  },
+  "license": "MIT"
+}
