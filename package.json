@@ -1,6 +1,6 @@
 {
   "name": "dsh-go-agent-purge",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "dsh-go (DSH phone app) port of agent-purge: one persona, injected into DSH's system prompt and switchable from the phone, with online persona fetching.",
   "type": "module",
   "main": "./lib/index.js",

@@ -26,6 +26,12 @@ dsh-go 用原生组件绘制（面板、胶囊、概览卡）——这不是独�
 - 开关、胶囊、主页面卡片、面板和 `/purge on|off` 全部走 `applyEnabled()` 同一个入口；
   每个对话的人设状态单独保存在 `state.json` 的 `dshSessions[sessionId]`，开关只影响当前对话
 
+## 版本约定
+
+- 正式发版按语义版本递增：`0.3.6`、`0.3.7`……
+- 本地预览版在正式版本后加预览序号：`0.3.6-preview.1`、`0.3.6-preview.2`、`0.3.6-preview.3`、`0.3.6-preview.4`、`0.3.6-preview.5`、`0.3.6-preview.6`、`0.3.6-preview.7`……
+- 正式发版前把 `package.json` 的 `version` 和 `lib/index.js` 的 `REV` 改回正式版本号。
+
 ## 安装
 
 插件目录放在 dsh-go 本机引擎的 `/root/.dsh/dsh-go/plugins/agent-purge`。
@@ -143,6 +149,73 @@ dsh plugin --profile web add /root/.dsh/dsh-go/plugins/agent-purge
 
 ## 更新记录
 
+- **0.3.6**（正式版，包含 preview.1 ~ preview.7 全部修复）：
+  - 修复 `strict` 模式清理会话表面上下文节点时缺少 `message.id`、写入时机不在已打开 turn/step 内，导致 DSH v4 会话校验抛错
+    `format v4 system message id requires a string with content` / `system/message does not match an open turn and step` 的问题。
+  - 重做 `strict` 模式：用保留原 `source` 的占位 `user/message` 替换 `agent-instructions` / `skill-catalog` / `runtime-context`，
+    不再使用空 `system/message`，避免宿主上下文插件每步重注入、system prompt 投影反复重建以及对话后空转的问题；
+    占位消息不会重复替换。
+  - `strict` 过滤当轮消息时不再每步重置 request series；过滤后消息为空时保留原始消息，避免宿主静默 `completed` 无回复无报错。
+  - 保留 `repeat-tool-reminder`、`approval:policy`、`sandbox:policy` 等操作护栏；`strict` 下保留伙伴 recall 的
+    `dsh-go:confirmed-memory` 段。
+  - 跳过 `dsh-go-companion` / `dsh-go-companion-full` / `dsh-go-diagnostics` 预设与 subagent 子会话；新增 `inject-miss` 注入自检日志。
+
+- **0.3.6-preview.7**：
+  - 重做 strict 模式：不再用空 `system/message` 替换表面上下文节点，而是用**保留原 `source` 的占位
+    `user/message`** 替换 `agent-instructions` / `skill-catalog` / `runtime-context`。
+    宿主这些上下文插件仍能看到带原 `source` 的可见节点，从而不再每步重注入；模型只看到极短占位文本，
+    不触发 `systemPrompt` 投影重建，也不产生表面替换循环。
+  - strict 过滤当轮消息时不再设置 `startsRequestSeries`，避免每步重置请求序列破坏 prompt cache 和工具历史；
+    若过滤后消息为空则保留原始消息，避免宿主把 turn 静默 `completed`（无模型调用、无报错）。
+  - `repeat-tool-reminder` 不再当噪音段过滤；`approval:policy` / `sandbox:policy` 上下文不再删除，
+    保留模型操作护栏，减少工具反复失败导致的空转。
+  - strict 模式保留伙伴 recall 的 `dsh-go:confirmed-memory` 段，避免 `dshGoRecall.verifyAssembly` 失败。
+  - 新增按 preset/会话类型的注入护栏：跳过 `dsh-go-companion` / `dsh-go-companion-full` /
+    `dsh-go-diagnostics` 预设以及 subagent 子会话，避免人设污染伙伴/诊断/子代理。
+  - 新增注入自检日志 `inject-miss`：人设开启且正文非空但最终 sections 中找不到人设段时记录，便于排查。
+
+- **0.3.6-preview.6**：
+  - 修复「使用人设插件对话一段时间后，用户发消息模型不回答、也不报错，一直空转；关掉插件就正常」的问题。根因是 strict 模式在
+    `agent/pre-step` / `agent/request` 里把会话表面上的 `agent-instructions`、`skill-catalog`、
+    `runtime-context` 节点替换为空 `system/message`。宿主这些上下文插件都通过「会话表面是否还有可见节点」判断是否已经注入：
+    节点被替换后它们每一步都会重新生成并注入，插件再替换，形成每步「重注入 → 替换 → system prompt 重建」的无限循环，
+    长对话里会话日志和请求开销持续膨胀，最终表现为一直空转、模型无输出也无报错。
+  - 改为只过滤当轮 `agent/pre-step` 返回的 messages，不再改写会话表面节点，从根源消除该循环。
+  - 增加空消息兜底：strict 过滤后若一条消息都不剩，保留原始 messages，避免宿主在首步空消息时直接把 turn 以 completed 结束（不调模型也不报错）。
+
+- **0.3.6-preview.5**：
+  - 修复 strict 模式清理会话表面上下文节点的写入时机错误：原逻辑在
+    `agent/pre-step` 里直接 `session.append("system/message", ...)`，但此时新一步的
+    `step/start` 尚未写入，DSH v4 的 `system/message` 关系校验要求事件匹配当前已打开的
+    turn/step，导致清理事件要么在写入后使会话读取校验失败（`system/message does not
+    match an open turn and step`），要么用旧 user 事件的 `turn/step` 缺省成 `1/1` 写出
+    同样非法的坐标。
+  - 改为把「过滤当轮消息」和「替换会话表面节点」拆开：当轮返回的 `messages` 仍在
+    `agent/pre-step` 过滤；表面残留节点的替换延迟到 `agent/request`（此步的 `step/start`
+    已写入，payload 带当前 `agent/turn/step`），用当前打开的 `turn/step` 写入合法的
+    `system/message` 替换事件，并在需要时保留 `startsRequestSeries` 语义。
+
+- **0.3.6-preview.4**：
+  - 修复 `strict` 模式清理会话表面上下文节点时，手工构造的 `system/message`
+    缺少 `message.id`，导致 DSH 0.3.0-rc.2 在 v4 会话持久化校验时抛出
+    `format v4 system message id requires a string with content` 的问题。
+    现在为每条替换消息生成独立的 `id`，与宿主 `createMessage()` 保持一致。
+
+- **0.3.6-preview.3**：
+  - `strict` 模式下剥离以 `user` 角色下发的 `agent-instructions`（`AGENTS.md` /
+    `CLAUDE.md`）、`skill-catalog`（技能目录）和 `runtime-context`（cwd / agent 身份），
+    并把会话表面上已残留的同名节点替换为空 `system` 节点，避免宿主规则或旧上下文
+    与人设冲突导致模型仍拒绝（仅影响当轮及之后，不改写原文件）。
+  - `agent/pre-step` 在 strict 剥离或切换人设后开启新的 `request series`，
+    让宿主投影替换首个 system 节点，避免首轮旧 system 提示残留。
+
+- **0.3.6-preview.2**：修复「当前对话里改的模式/人设不会继承给新对话」：`setMode` /
+  `setPersona` 在写 `dshSessions[sessionId]` 的同时同步写 profile 级默认值，已有会话
+  仍各用各的，新会话继承最后一次选择；system prompt 变化指纹改用完整配置
+  `JSON.stringify(c)`，避免同字数改人设不触发 request series 重置。
+- **0.3.6**：修复新对话首页（还没有 sessionId 时）点「人设开关」胶囊会提示
+  「先打开一个对话」的问题：首页点击改为直接切换新对话默认开关并 toast 提示
+  「新对话默认」；已有对话仍通过 `/purge on|off` 执行，互不影响。
 - **0.3.5**：「拉取人设」页面改为和人设面板一致的 v1 平铺视图，彻底去掉 v2 表单
   自带的「插件内容」内框；仓库、镜像和覆盖开关改为通过「修改来源」原生弹窗设置，
   保留底部小字感谢语。右侧栏会话徽标改为读取 `sessionQuery.listSessions()` 和
