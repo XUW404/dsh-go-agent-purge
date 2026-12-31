@@ -1,6 +1,6 @@
 {
   "name": "dsh-go-agent-purge",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "description": "dsh-go (DSH phone app) port of agent-purge: one persona, injected into DSH's system prompt and switchable from the phone, with online persona fetching.",
   "type": "module",
   "main": "./lib/index.js",
@@ -18,6 +18,9 @@
     "LICENSE",
     "NOTICE.md"
   ],
+  "scripts": {
+    "test": "node --test"
+  },
   "keywords": [
     "dsh-plugin",
     "dsh-bundle",
@@ -36,9 +39,12 @@
   },
   "dshGo": {
     "v": 1,
+    "capabilities": [
+      "files"
+    ],
     "title": {
-      "zh": "人设",
-      "en": "Persona"
+      "zh": "人设·replace",
+      "en": "Persona · replace"
     },
     "icon": "robot",
     "contributes": {
@@ -78,6 +84,30 @@
             "session.tab",
             "chat.panel",
             "features"
+          ],
+          "presentation": "page"
+        },
+        {
+          "id": "persona-detail",
+          "title": {
+            "zh": "人设详情",
+            "en": "Persona details"
+          },
+          "icon": "document",
+          "placement": [
+            "plugin"
+          ],
+          "presentation": "page"
+        },
+        {
+          "id": "persona-body-edit",
+          "title": {
+            "zh": "修改正文",
+            "en": "Edit body"
+          },
+          "icon": "edit",
+          "placement": [
+            "plugin"
           ],
           "presentation": "page"
         }

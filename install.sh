@@ -7,7 +7,7 @@
 # 做三件事：
 #   1. 把插件目录放到 /root/.dsh/dsh-go/plugins/agent-purge（重置引擎时默认保留）
 #   2. dsh plugin --profile web add 它
-#   3. 建好 ~/.agent-purge 与默认 state.json
+#   3. 建好 ~/.agent-purge 与默认 state.json（人设目录由插件首次运行建在手机存储）
 #
 # 目录已经在目标位置时不会重复拷贝（只更新代码，人设文件不动）。
 
@@ -42,10 +42,12 @@ else
   echo "已经在目标目录，跳过拷贝"
 fi
 
-# 数据目录：插件首次运行也会自举，这里先建好方便直接改人设
-mkdir -p /root/.agent-purge/personas
-if [ ! -f /root/.agent-purge/personas/active.md ] && [ -f "$DST/templates/neutral.md" ]; then
-  cp "$DST/templates/neutral.md" /root/.agent-purge/personas/active.md
+# 数据目录：插件首次运行也会自举；人设目录在手机存储
+# /sdcard/Download/DSH-Go/人设/，插件会把缺失的人设补进来。
+mkdir -p /root/.agent-purge
+if [ ! -f "/sdcard/Download/DSH-Go/人设/active.md" ] && [ -f "$DST/templates/neutral.md" ]; then
+  mkdir -p "/sdcard/Download/DSH-Go/人设"
+  cp "$DST/templates/neutral.md" "/sdcard/Download/DSH-Go/人设/active.md"
 fi
 if [ ! -f /root/.agent-purge/state.json ]; then
   cat > /root/.agent-purge/state.json <<'JSON'
@@ -72,5 +74,5 @@ echo
 echo "装好了。"
 echo "  · 状态条应出现在输入框上方（显示 人设 · 模式），点它开面板"
 echo "  · 会话里可用 /purge on | off | status | mode strict|replace|append | persona <id> | list | pull [源]"
-echo "  · 人设文件：/root/.agent-purge/personas/*.md，和插件包分离；/purge pull 从 ZiChuanLan/some-magic 拉取"
+echo "  · 人设文件：/sdcard/Download/DSH-Go/人设/*.md，和插件包分离；/purge pull 从 ZiChuanLan/some-magic 拉取"
 echo "  · 改了 lib/ 里的代码要重启引擎（App 的「引擎」页）"
